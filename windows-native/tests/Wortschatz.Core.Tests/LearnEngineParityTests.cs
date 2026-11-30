@@ -280,5 +280,5 @@ public class LearnEngineParityTests
     /// <summary>toStr of synonyms.js: null/undefined → '', anything else String(v).</summary>
     static string ToStr(JSONValue? v) => v is null || v.IsNull ? "" : LearnEngineJs(v);
 
-    static string LearnEngineJs(JSONValue v) => LearnEngine.JsString(v);
+    static string LearnEngineJs(JSONValue v) => JSCompat.JsString(v);
 }

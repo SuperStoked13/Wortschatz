@@ -24,6 +24,20 @@ public static class JSCompat
 
     public static bool IsWhitespace(char c) => IsWhitespace((int)c);
 
+    /// <summary>
+    /// <c>String(v)</c> of the JS code for a stored JSON value (null → "null", arrays joined with ",", objects →
+    /// "[object Object]"): ids read from saved sessions.
+    /// </summary>
+    internal static string JsString(JSONValue v) => v.Kind switch
+    {
+        JSONKind.Null => "null",
+        JSONKind.Bool => v.BoolValue!.Value ? "true" : "false",
+        JSONKind.Number => NumberToString(v.NumberValue!.Value),
+        JSONKind.String => v.StringValue!,
+        JSONKind.Array => string.Join(",", v.ArrayValue!.Select(x => x.IsNull ? "" : JsString(x))),
+        _ => "[object Object]",
+    };
+
     /// <summary>JS <c>s.trim()</c>.</summary>
     public static string Trim(string? s)
     {

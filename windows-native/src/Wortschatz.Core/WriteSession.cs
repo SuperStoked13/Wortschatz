@@ -169,7 +169,7 @@ public static class WriteSession
         }
 
         double at = double.IsFinite(nowMs) ? nowMs : 0;
-        var finalOrder = shuffle ? SeparateSiblings(Shuffled(order, rng), questions) : order;
+        var finalOrder = shuffle ? SeparateSiblings(JSRandom.Shuffled(order, rng), questions) : order;
         var zeros = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var id in finalOrder) zeros[id] = 0;
         return new SessionState
@@ -201,7 +201,7 @@ public static class WriteSession
         {
             if (value.ObjectValue is null || value["cardId"] is not { } cardId || cardId.IsNull) continue;
             var ask = value["ask"]?.StringValue == "definition" ? AskSide.Definition : AskSide.Term;
-            questions[key] = new SessionQuestion(key, LearnEngine.JsString(cardId), ask);
+            questions[key] = new SessionQuestion(key, JSCompat.JsString(cardId), ask);
         }
 
         string? Known(JSONValue? v) => v?.StringValue is { } qid && questions.ContainsKey(qid) ? qid : null;
@@ -535,19 +535,6 @@ public static class WriteSession
         _ => subset.CardIdList.Contains(card.Id),
     };
 
-    /// <summary>Fisher–Yates on a copy, consuming the rng like the JS; tolerates values outside [0, 1) or NaN.</summary>
-    static List<string> Shuffled(List<string> list, RNG rng)
-    {
-        var a = list.ToList();
-        for (int i = a.Count - 1; i > 0; i--)
-        {
-            double r = Math.Floor(rng() * (i + 1));
-            int j = !(r >= 0) ? 0 : r > i ? i : (int)r;
-            (a[i], a[j]) = (a[j], a[i]);
-        }
-        return a;
-    }
-
     /// <summary>
     /// With Both a card has two questions; avoid asking them back to back, which would give the answer away.
     /// Deterministic: only swaps/moves items, no randomness.
@@ -592,7 +579,7 @@ public static class WriteSession
             return qids.Select((q, i) => (q, i, r: rank.TryGetValue(q, out int x) ? x : int.MaxValue))
                 .OrderBy(x => x.r).ThenBy(x => x.i).Select(x => x.q).ToList();
         }
-        return SeparateSiblings(Shuffled(qids, rng), s.Questions);
+        return SeparateSiblings(JSRandom.Shuffled(qids, rng), s.Questions);
     }
 
     static bool AllDone(SessionState s)

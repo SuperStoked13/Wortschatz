@@ -85,10 +85,12 @@ public static class ChoiceTile
         tile.Chrome.Height = double.NaN;
         var glass = P.GlassStrong;
         var normal = tint is { } t ? Blend(glass, t) : glass;
-        tile.SetColors(normal, IsAnswered(state) ? normal : Blend(normal, P.Dark ? Palette.Hex(0xFFFFFF, 0.06) : Palette.Hex(0xFFFFFF, 0.5)), normal, ring ?? P.GlassBorder);
+        tile.SetColors(normal, Blend(normal, P.Dark ? Palette.Hex(0xFFFFFF, 0.06) : Palette.Hex(0xFFFFFF, 0.5)), normal, ring ?? P.GlassBorder);
         tile.Chrome.BorderThickness = new Thickness(ring is null ? 1 : 2);
         tile.Chrome.BoxShadow = BoxShadows.Parse($"0 8 20 -12 {WsButton.Hex(P.Shadow, P.Shadow.A / 255.0 * 0.9)}");
-        if (!IsAnswered(state)) tile.Click += (_, _) => onChoose();
+        // Answered, a tile takes no clicks (Mac 1.8.4: allowsHitTesting): no hand pointer over it, nothing pressed.
+        if (IsAnswered(state)) tile.IsHitTestVisible = false;
+        else tile.Click += (_, _) => onChoose();
         // A moving pointer marks the tile, not one resting where the next question's tiles appear: Avalonia reports the
         // new tile under a still pointer as entered, and the mark rebuilt the screen ~40 ms into the new question's
         // entrance, cutting it short (half the questions answered with the mouse, laptop 26.11.2026).

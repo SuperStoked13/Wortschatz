@@ -291,6 +291,14 @@ pro Karte (`WordClass.ShapePoints` mit Spans). Gleiche Optionen wie vorher (Pari
 alt/neu gleich). Die übrigen Punkte von 4444ee7/42244f0 sind Mac-eigen (Codable-Reihenfolge, SwiftUI/AppKit); Windows
 hatte die Übersichtsdaten schon faul gebaut. Speichern: Windows kodiert nur noch geänderte Karten und Fortschritte
 (`LibraryDocument.ToFileBytes`, README › «Optimierung 26.11.2026») – für den Mac wäre das ebenfalls ein Gewinn.
+**Windows erledigt (30.11.2026) – Mac 1.8.4 (a31f316):** `JSRandom.Index`/`Shuffled` (`Random.cs`) und
+`JSCompat.JsString` statt der Kopien in Exam, Flashcards, LearnEngine, WriteSession und LearnFlowModel (gleiche
+Zufallsfolgen: Parität; im Bild-Werkzeug Fragen, Kacheln und Karten pixelgleich, anders nur zeitgesteuerte Hinweise); beantwortete Auswahl-Kacheln nehmen den Zeiger nicht mehr an
+(`ChoiceTile`: `IsHitTestVisible`, keine Hand mehr über ihnen). Schon da: `SameTermCards.TermKeys` gemerkt, JSON direkt
+aus `ToJson()` (der Mac-`JSONValueEncoder` holt das nach). Mac-eigen: gezeichnete ★/🔊/✎, während die Karteikarte
+gleitet (AppKit suchte sonst jedes Bild den Zeiger ab; auf Windows bleiben es echte Knöpfe, Bilder während Animationen
+schon 99 % unter 25 ms), und der entfernte tote Mac-Code (`glassTintOpacity`, `Radii.keycap`, `GlassCard.isInteractive`,
+`StatusCounts(CheckpointCounts)`, `forceNew` bei `startLearn`) – Windows hat dafür keine Entsprechung.
 
 Nicht nötig auf dem Mac (nur Windows): ältere Downloads löschen, Fenster nach Bildschirmwechsel zurückholen, Übernahme
 der früheren Windows-App.

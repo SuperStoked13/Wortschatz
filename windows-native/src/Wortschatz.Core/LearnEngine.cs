@@ -335,8 +335,8 @@ public static class LearnEngine
 
         var ranked = RankedDistractors(pool, card, ask, rng);
         // The most alike, in random order; the correct option's position is uniform over all slots.
-        var choices = Shuffled(ranked.Take(size - 1).ToList(), rng);
-        choices.Insert(RandomIndex(rng, choices.Count + 1), correct);
+        var choices = JSRandom.Shuffled(ranked.Take(size - 1).ToList(), rng);
+        choices.Insert(JSRandom.Index(rng, choices.Count + 1), correct);
         return choices;
     }
 
@@ -370,7 +370,7 @@ public static class LearnEngine
         double nowMs = now ?? TimeUtil.NowMs();
         var sub = NormalizeSubset(subset ?? StudySubset.All);
         var selected = CardList(cards).Where(c => Askable(c) && CardInSubset(c, sub, progress)).ToList();
-        var order = Shuffled(selected.Select(c => c.Id).ToList(), rng);
+        var order = JSRandom.Shuffled(selected.Select(c => c.Id).ToList(), rng);
 
         var stage = new Dictionary<string, int>(StringComparer.Ordinal);
         var seen = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -419,7 +419,7 @@ public static class LearnEngine
         foreach (var v in Get("order")?.ArrayValue ?? [])
         {
             if (v.IsNull || v.StringValue == "") continue;
-            var id = JsString(v);
+            var id = JSCompat.JsString(v);
             if (known.Add(id)) order.Add(id);
         }
         List<string> Ids(JSONValue? v)
@@ -429,7 +429,7 @@ public static class LearnEngine
             foreach (var x in v?.ArrayValue ?? [])
             {
                 if (x.IsNull) continue;
-                var id = JsString(x);
+                var id = JSCompat.JsString(x);
                 if (known.Contains(id) && seenIds.Add(id)) output.Add(id);
             }
             return output;
@@ -437,7 +437,7 @@ public static class LearnEngine
         string? KnownId(JSONValue? v)
         {
             if (v is null || v.IsNull) return null;
-            var id = JsString(v);
+            var id = JSCompat.JsString(v);
             return known.Contains(id) ? id : null;
         }
         Dictionary<string, bool> TrueMap(JSONValue? v)
@@ -956,17 +956,6 @@ public static class LearnEngine
 
     static QuestionType QuestionTypeOf(JSONValue? v) => v?.StringValue == "mc" ? QuestionType.Mc : QuestionType.Written;
 
-    /// <summary>JS <c>String(v)</c> for ids read from JSON.</summary>
-    internal static string JsString(JSONValue v) => v.Kind switch
-    {
-        JSONKind.Null => "null",
-        JSONKind.Bool => v.BoolValue!.Value ? "true" : "false",
-        JSONKind.Number => JSCompat.NumberToString(v.NumberValue!.Value),
-        JSONKind.String => v.StringValue!,
-        JSONKind.Array => string.Join(",", v.ArrayValue!.Select(x => x.IsNull ? "" : JsString(x))),
-        _ => "[object Object]",
-    };
-
     static bool HasText(string s)
     {
         foreach (char c in s)
@@ -1033,27 +1022,6 @@ public static class LearnEngine
     }
 
     static LearnSessionOptions NormalizeLearn(LearnOptions learn) => NormalizeLearn(learn.RoundSize, learn.Mc, learn.Written);
-
-    /// <summary>Integer in [0, n) from the rng, clamped so a misbehaving rng never breaks an index.</summary>
-    static int RandomIndex(RNG rng, int n)
-    {
-        double r = Math.Floor(rng() * n);
-        if (!(r >= 0)) return 0;
-        if (r > n - 1) return n - 1;
-        return (int)r;
-    }
-
-    /// <summary>Fisher–Yates on a copy, consuming the rng like the JS.</summary>
-    static List<T> Shuffled<T>(IReadOnlyList<T> list, RNG rng)
-    {
-        var a = list.ToList();
-        for (int i = a.Count - 1; i > 0; i--)
-        {
-            int j = RandomIndex(rng, i + 1);
-            (a[i], a[j]) = (a[j], a[i]);
-        }
-        return a;
-    }
 
     // MARK: - Internals: options
 
@@ -1226,14 +1194,14 @@ public static class LearnEngine
         int here = at.TryGetValue(card.Id, out var h) ? h : -1;
         var ranked = new List<(Choice Choice, int Order, int Key)>(candidates.Count);
         var order = 0;
-        foreach (var c in Shuffled(candidates, rng))
+        foreach (var c in JSRandom.Shuffled(candidates, rng))
         {
             int i = at.TryGetValue(c.Choice.CardId, out var k) ? k : 0;
             var otherCls = pool.Classes[i];
             int tier = cls.Length == 0 || otherCls.Length == 0 ? 1 : otherCls == cls ? 2 : 0;
             int points = WordClass.ShapePoints(shape, shapeScalars, data.Shapes[c.Index], data.HeadScalars[c.Index]);
             if (here >= 0) points += WordClass.NearPoints(Math.Abs(i - here));
-            ranked.Add((c.Choice, order++, tier * 100 + points + RandomIndex(rng, 3)));
+            ranked.Add((c.Choice, order++, tier * 100 + points + JSRandom.Index(rng, 3)));
         }
         ranked.Sort(static (a, b) => a.Key != b.Key ? b.Key.CompareTo(a.Key) : a.Order.CompareTo(b.Order));
         return ranked.Select(x => x.Choice).ToList();
@@ -1248,7 +1216,7 @@ public static class LearnEngine
         foreach (var c in list)
         {
             if (c.ObjectValue is null || c["cardId"] is not { } raw || raw.IsNull || raw.StringValue == "") continue;
-            var id = JsString(raw);
+            var id = JSCompat.JsString(raw);
             if (!ids.Add(id)) continue;
             output.Add(new Choice(id, c["text"]?.StringValue ?? ""));
         }
@@ -1302,7 +1270,7 @@ public static class LearnEngine
     {
         AnswerWith.Term => AskSide.Term,
         AnswerWith.Definition => AskSide.Definition,
-        _ => RandomIndex(rng, 2) == 0 ? AskSide.Term : AskSide.Definition,
+        _ => JSRandom.Index(rng, 2) == 0 ? AskSide.Term : AskSide.Definition,
     };
 
     /// <summary>Whether a card at <paramref name="stage"/> is asked as multiple choice: at stage 0 until it was answered right once.</summary>
@@ -1390,7 +1358,7 @@ public static class LearnEngine
         (string, int) TakeNew()
         {
             if (fresh.Count > 0 && p.ReviewDue.Count > 0)
-                return RandomIndex(rng, 3) == 0 ? (p.ReviewDue[0], REVIEW) : (fresh[0], LEARN);
+                return JSRandom.Index(rng, 3) == 0 ? (p.ReviewDue[0], REVIEW) : (fresh[0], LEARN);
             return fresh.Count > 0 ? (fresh[0], LEARN) : (p.ReviewDue[0], REVIEW);
         }
         (string, int) Of(Waiting w) => (w.Id, w.Kind);
@@ -1411,7 +1379,7 @@ public static class LearnEngine
         var forced = ready.Where(c => c.Wait >= c.Max).ToList();
         if (forced.Count > 0) return Of(Best(forced, c => c.Wait - c.Max, index));
         var best = Best(ready, c => c.Wait - c.Min, index);
-        if (full || RandomIndex(rng, best.Max - best.Min + 1) < best.Wait - best.Min + 1) return Of(best);
+        if (full || JSRandom.Index(rng, best.Max - best.Min + 1) < best.Wait - best.Min + 1) return Of(best);
         return TakeNew();
     }
 

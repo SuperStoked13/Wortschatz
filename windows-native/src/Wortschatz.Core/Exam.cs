@@ -249,7 +249,7 @@ public static class Exam
     {
         rng ??= Rand.SystemRNG();
         var pool = Scope(cards, settings, cardIds);
-        var picked = Shuffled(pool, rng).Take(QuestionCount(settings, pool.Count)).ToList();
+        var picked = JSRandom.Shuffled(pool, rng).Take(QuestionCount(settings, pool.Count)).ToList();
         var output = new List<ExamQuestion>();
         for (int index = 0; index < picked.Count; index++)
         {
@@ -258,7 +258,7 @@ public static class Exam
             {
                 AnswerWith.Term => AskSide.Term,
                 AnswerWith.Definition => AskSide.Definition,
-                _ => RandomIndex(rng, 2) == 0 ? AskSide.Term : AskSide.Definition,
+                _ => JSRandom.Index(rng, 2) == 0 ? AskSide.Term : AskSide.Definition,
             };
             bool askTerm = ask == AskSide.Term;
             output.Add(new ExamQuestion(index + 1, card.Id, ask, JSCompat.Trim(askTerm ? card.Definition : card.Term),
@@ -389,27 +389,6 @@ public static class Exam
         foreach (char c in s)
             if (!JSCompat.IsWhitespace(c)) return true;
         return false;
-    }
-
-    /// <summary>Integer in [0, n) from the rng, clamped so a misbehaving rng never breaks an index.</summary>
-    internal static int RandomIndex(RNG rng, int n)
-    {
-        double r = Math.Floor(rng() * n);
-        if (!(r >= 0)) return 0;
-        if (r > n - 1) return n - 1;
-        return (int)r;
-    }
-
-    /// <summary>Fisher–Yates on a copy.</summary>
-    internal static List<T> Shuffled<T>(IReadOnlyList<T> list, RNG rng)
-    {
-        var a = list.ToList();
-        for (int i = a.Count - 1; i > 0; i--)
-        {
-            int j = RandomIndex(rng, i + 1);
-            (a[i], a[j]) = (a[j], a[i]);
-        }
-        return a;
     }
 }
 

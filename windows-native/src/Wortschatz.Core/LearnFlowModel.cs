@@ -98,14 +98,14 @@ public static partial class LearnFlow
         if (feedback?.ObjectValue is null || state.Last is not { Correct: false } last) return null;
         var cardId = last.CardId;
         if (feedback["qid"]?.StringValue is not { } qid || qid != last.Qid) return null;
-        if (feedback["cardId"] is not { } rawId || rawId.IsNull || LearnEngine.JsString(rawId) != cardId) return null;
+        if (feedback["cardId"] is not { } rawId || rawId.IsNull || JSCompat.JsString(rawId) != cardId) return null;
         if (!state.Order.Contains(cardId)) return null;
         var type = feedback["type"]?.StringValue == "mc" ? QuestionType.Mc : QuestionType.Written;
         if (type != last.Type) return null;
         if (type == QuestionType.Mc)
         {
             if (CleanChoices(feedback["choices"], cardId) is not { } choices) return null;
-            string? chosen = feedback["chosen"] is { IsNull: false } c ? LearnEngine.JsString(c) : null;
+            string? chosen = feedback["chosen"] is { IsNull: false } c ? JSCompat.JsString(c) : null;
             // A chosen option must be one of the wrong ones (null = "Weiss ich nicht").
             if (chosen is not null && (chosen == cardId || !choices.Any(x => x.CardId == chosen))) return null;
             return PendingFeedback.Mc(qid, cardId, last.Ask, choices, chosen);
@@ -405,7 +405,7 @@ public static partial class LearnFlow
         foreach (var c in list)
         {
             if (c.ObjectValue is null || c["cardId"] is not { } raw || raw.IsNull || raw.StringValue == "") continue;
-            var id = LearnEngine.JsString(raw);
+            var id = JSCompat.JsString(raw);
             if (!seen.Add(id)) continue;
             output.Add(new Choice(id, c["text"]?.StringValue ?? ""));
         }

@@ -40,6 +40,34 @@ public static class Rand
     public static RNG? Fixed { get; set; }
 }
 
+/// <summary>
+/// The engines' random choices from an <see cref="RNG"/> (<c>Math.random</c> in the JS code), one implementation for
+/// Lernen, Schreiben, Prüfung and Karteikarten (port of JSRandom in Random.swift).
+/// </summary>
+internal static class JSRandom
+{
+    /// <summary>Integer in [0, n) from the rng, clamped so a misbehaving rng (outside [0, 1), NaN) never breaks an index.</summary>
+    public static int Index(RNG rng, int n)
+    {
+        double r = Math.Floor(rng() * n);
+        if (!(r >= 0)) return 0;
+        if (r > n - 1) return n - 1;
+        return (int)r;
+    }
+
+    /// <summary>Fisher–Yates on a copy, consuming the rng like the JS.</summary>
+    public static List<T> Shuffled<T>(IReadOnlyList<T> list, RNG rng)
+    {
+        var a = list.ToList();
+        for (int i = a.Count - 1; i > 0; i--)
+        {
+            int j = Index(rng, i + 1);
+            (a[i], a[j]) = (a[j], a[i]);
+        }
+        return a;
+    }
+}
+
 /// <summary>Port of IDGen.swift (src/lib/id.js): random, URL-safe identifiers.</summary>
 public static class IDGen
 {

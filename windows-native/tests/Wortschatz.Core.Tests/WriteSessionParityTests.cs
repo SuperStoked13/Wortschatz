@@ -106,7 +106,7 @@ public class WriteSessionParityTests
         foreach (var raw in v.ArrayValue ?? [])
         {
             if (raw.ObjectValue is null || raw["id"] is not { } id || id.IsNull || id.StringValue == "") continue;
-            output.Add(new Card(LearnEngine.JsString(id), raw["term"]?.StringValue ?? "", raw["definition"]?.StringValue ?? "", raw["starred"]?.BoolValue == true));
+            output.Add(new Card(JSCompat.JsString(id), raw["term"]?.StringValue ?? "", raw["definition"]?.StringValue ?? "", raw["starred"]?.BoolValue == true));
         }
         return output;
     }

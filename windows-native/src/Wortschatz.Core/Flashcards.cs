@@ -94,7 +94,7 @@ public sealed class FlashcardDeck : IJsonEncodable
     {
         var ids = EligibleIDs(cards, starredOnly);
         Round = 1;
-        Queue = shuffled ? Shuffled(ids, rng ?? Rand.SystemRNG()) : ids;
+        Queue = shuffled ? JSRandom.Shuffled(ids, rng ?? Rand.SystemRNG()) : ids;
         Sorts = [];
         KnownEarlier = [];
         StarredOnly = starredOnly;
@@ -224,7 +224,7 @@ public sealed class FlashcardDeck : IJsonEncodable
         if (Phase != DeckPhase.RoundDone) return;
         KnownEarlier.AddRange(Sorts.Where(s => s.Verdict == FlashcardVerdict.Know).Select(s => s.CardID));
         var again = Sorts.Where(s => s.Verdict == FlashcardVerdict.StillLearning).Select(s => s.CardID).ToList();
-        Queue = IsShuffled ? Shuffled(again, rng ?? Rand.SystemRNG()) : cardOrder is not null ? Ordered(again, cardOrder) : again;
+        Queue = IsShuffled ? JSRandom.Shuffled(again, rng ?? Rand.SystemRNG()) : cardOrder is not null ? Ordered(again, cardOrder) : again;
         Sorts = [];
         Round++;
         IsFlipped = false;
@@ -240,7 +240,7 @@ public sealed class FlashcardDeck : IJsonEncodable
         int start = Math.Min(Queue.Count, Sorts.Count + 1);
         var rest = Queue.Skip(start).ToList();
         if (rest.Count <= 1) return;
-        Queue = [.. Queue.Take(start), .. shuffled ? Shuffled(rest, rng ?? Rand.SystemRNG()) : Ordered(rest, cardOrder)];
+        Queue = [.. Queue.Take(start), .. shuffled ? JSRandom.Shuffled(rest, rng ?? Rand.SystemRNG()) : Ordered(rest, cardOrder)];
     }
 
     /// <summary>ids in the order of cardOrder (ids it does not know last, as they were).</summary>
@@ -342,19 +342,6 @@ public sealed class FlashcardDeck : IJsonEncodable
     // MARK: Helpers
 
     internal static bool HasText(Card card) => !string.IsNullOrWhiteSpace(card.Term) || !string.IsNullOrWhiteSpace(card.Definition);
-
-    /// <summary>Fisher–Yates on a copy.</summary>
-    internal static List<T> Shuffled<T>(IReadOnlyList<T> list, RNG rng)
-    {
-        var a = list.ToList();
-        for (int i = a.Count - 1; i > 0; i--)
-        {
-            int r = (int)Math.Floor(rng() * (i + 1));
-            int j = Math.Min(Math.Max(r, 0), i);
-            (a[i], a[j]) = (a[j], a[i]);
-        }
-        return a;
-    }
 }
 
 /// <summary>Texts of the flashcards screen (German source, translated with <see cref="CoreText.L(string)"/>).</summary>
