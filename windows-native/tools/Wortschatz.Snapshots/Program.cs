@@ -719,6 +719,18 @@ static class Samples
             host.Height = 2000;
             yield return "10c2-exam-answers";
             host.Height = height;
+            // The other grading scales («Notensystem»): the same answers, marked as in Germany, the USA and in percent.
+            foreach (var (scale, name) in new[] { (GradeScale.German, "de"), (GradeScale.American, "us"), (GradeScale.Percent, "percent") })
+            {
+                model.Preferences.SaveExamSettings("settings", model.Preferences.ExamSettings("settings") with { Scale = scale });
+                model.Navigate(new Route.SetDetail(setId));
+                model.Study(setId, StudyMode.Exam);
+                if (window.CurrentScreen is not Wortschatz.App.Features.Exam.ExamScreen scaled) continue;
+                int k = 0;
+                scaled.RunForSnapshot(q => (k++ % 7) switch { 3 => "", 5 => q.Expected.Length > 3 ? q.Expected[..^1] + "x" : q.Expected, 6 => "faux", _ => q.Expected });
+                yield return $"10d-exam-results-{name}";
+            }
+            model.Preferences.SaveExamSettings("settings", model.Preferences.ExamSettings("settings") with { Scale = GradeScale.Swiss });
         }
         if (only is not null) yield break;
         model.Navigate(new Route.Editor(setId));
