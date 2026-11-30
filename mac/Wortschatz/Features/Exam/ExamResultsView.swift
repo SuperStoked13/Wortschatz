@@ -1,7 +1,7 @@
 import SwiftUI
 import WortschatzCore
 
-/// The marked exam: the Swiss grade with a verdict, the points and the time, the counts as glass
+/// The marked exam: the grade (`ExamSettings.scale`) with a verdict, the points and the time, the counts as glass
 /// tiles and every answer with its mark (what was typed, with the mistakes marked, and the right
 /// answer). "Falsche lernen", "Falsche prüfen", "Neue Prüfung" and "Fertig ↩" in the bar.
 struct ExamResultsView: View {
@@ -20,7 +20,7 @@ struct ExamResultsView: View {
                 .padding(.top, Spacing.xl)
                 .padding(.bottom, Spacing.xl)
                 .frame(maxWidth: .infinity)
-                .modifier(ExamCelebration(isActive: result.grade >= 5.5))
+                .modifier(ExamCelebration(isActive: result.grade.level == .top))
             }
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -73,7 +73,7 @@ private struct ExamGradeHero: View {
 
     var body: some View {
         let grade = result.grade
-        let palette = ExamGradeStyle.palette(grade)
+        let palette = ExamGradeStyle.palette(grade.level)
         VStack(spacing: Spacing.s) {
             ZStack {
                 Circle()
@@ -84,8 +84,9 @@ private struct ExamGradeHero: View {
                     Text("Note")
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .opacity(0.85)
-                    Text(Exam.gradeText(grade))
-                        .font(.system(size: 50, weight: .bold, design: .rounded))
+                    Text(grade.text)
+                        // Smaller for "85 %" and "100 %", so they fit the circle.
+                        .font(.system(size: grade.text.count > 3 ? 38 : 50, weight: .bold, design: .rounded))
                         .monospacedDigit()
                 }
                 .foregroundStyle(.white)
@@ -94,9 +95,9 @@ private struct ExamGradeHero: View {
             .opacity(isShown || reduceMotion || isSnapshot ? 1 : 0)
             .padding(.bottom, Spacing.xs)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Note \(Exam.gradeText(grade))")
+            .accessibilityLabel("Note \(grade.text)")
 
-            Text(Exam.verdict(grade))
+            Text(grade.verdict)
                 .font(Typography.display)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
@@ -124,12 +125,14 @@ private struct ExamGradeHero: View {
     }
 }
 
-/// Colours of a grade: green from 5, the accent from 4, amber below.
+/// Colours of a grade: green for a good one (Swiss from 5), the accent for a pass, amber below.
 enum ExamGradeStyle {
-    static func palette(_ grade: Double) -> Theme.StatusPalette {
-        if grade >= 5 { return Theme.success }
-        if grade >= 4 { return Theme.StatusPalette(fill: Theme.accent, text: Theme.accentText, soft: Theme.accentSoft) }
-        return Theme.warning
+    static func palette(_ level: ExamGrade.Level) -> Theme.StatusPalette {
+        switch level {
+        case .top, .good: Theme.success
+        case .pass: Theme.StatusPalette(fill: Theme.accent, text: Theme.accentText, soft: Theme.accentSoft)
+        case .fail: Theme.warning
+        }
     }
 }
 

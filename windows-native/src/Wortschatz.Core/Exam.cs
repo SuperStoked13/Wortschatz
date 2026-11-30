@@ -3,7 +3,8 @@ using static Wortschatz.Core.CoreText;
 namespace Wortschatz.Core;
 
 // Port of Exam.swift. Prüfungsmodus (exam): a vocabulary test over a set on one page, graded like a test
-// at school with a Swiss grade from 1 to 6. Only the Mac app (and this one) has it, not the web app.
+// at school with a Swiss grade from 1 to 6 (or, as chosen, a German or American one or a percentage: GradeScale).
+// Only the Mac app (and this one) has it, not the web app.
 //
 // Grading reuses the Write and Learn grader (Grading, Synonyms) in two passes: first with only the forms
 // that are no mistake at all (one of several answers, optional brackets, abbreviations, capitals outside
@@ -33,13 +34,87 @@ public static class ExamToleranceExtensions
     };
 }
 
+/// <summary>
+/// The school grades an exam is marked with (<c>ExamSettings.Scale</c>); Swiss unless chosen otherwise, in either
+/// language of the app (Mac: GradeScale).
+/// </summary>
+public enum GradeScale
+{
+    /// <summary>6 to 1 in tenths, 6 is the best, 4 passes (1 + 5 × the share of points).</summary>
+    Swiss,
+    /// <summary>1 to 6, 1 is the best, 4 passes (the IHK key: from 92, 81, 67, 50 and 30 %).</summary>
+    German,
+    /// <summary>A to F, A is the best, D passes (from 90, 80, 70 and 60 %).</summary>
+    American,
+    /// <summary>The share of points, 0 to 100 % in whole percent; 60 % passes (where the Swiss 4 is).</summary>
+    Percent,
+}
+
+/// <summary>How good a grade is: the results' colour (green from Good), confetti for Top (Mac: ExamGrade.Level).</summary>
+public enum GradeLevel { Fail, Pass, Good, Top }
+
+/// <summary>
+/// An exam's grade on its scale (<see cref="Exam.Grade(double, int, GradeScale)"/>). Value: Swiss 1…6 in tenths (6 the
+/// best); German 1…6 (1 the best); American 1…5 for A…F; percent 0…100. IsPerfect: every point.
+/// </summary>
+public sealed record ExamGrade(GradeScale Scale, double Value, bool IsPerfect)
+{
+    /// <summary>"5.3" (Swiss, always one decimal), "2" (German), "B" (American), "85 %" (percent).</summary>
+    public string Text => Scale switch
+    {
+        GradeScale.Swiss => Exam.GradeText(Value),
+        GradeScale.American => new[] { "A", "B", "C", "D", "F" }[Math.Clamp((int)Value - 1, 0, 4)],
+        GradeScale.Percent => L($"{(int)Value} %"),
+        _ => $"{(int)Value}",
+    };
+
+    public GradeLevel Level => Scale switch
+    {
+        GradeScale.Swiss => Value >= 5.5 ? GradeLevel.Top : Value >= 5 ? GradeLevel.Good : Value >= 4 ? GradeLevel.Pass : GradeLevel.Fail,
+        GradeScale.Percent => Value >= 90 ? GradeLevel.Top : Value >= 80 ? GradeLevel.Good : Value >= 60 ? GradeLevel.Pass : GradeLevel.Fail,
+        // 1 (A) the best, 4 (D) the last that passes.
+        _ => Value <= 1 ? GradeLevel.Top : Value <= 2 ? GradeLevel.Good : Value <= 4 ? GradeLevel.Pass : GradeLevel.Fail,
+    };
+
+    public bool Passes => Level != GradeLevel.Fail;
+
+    /// <summary>The results' title: the Swiss verdicts by grade (by share for a percentage), the grade's name in Germany.</summary>
+    public string Verdict
+    {
+        get
+        {
+            if (Scale == GradeScale.Swiss) return Exam.Verdict(Value);
+            if (IsPerfect) return L("Perfekt!");
+            return (Scale, (int)Value) switch
+            {
+                (GradeScale.Percent, >= 90) => L("Hervorragend!"),
+                (GradeScale.Percent, >= 80) => L("Sehr gut!"),
+                (GradeScale.Percent, >= 70) => L("Gut gemacht!"),
+                (GradeScale.Percent, >= 60) => L("Bestanden!"),
+                (GradeScale.American, 1) => L("Hervorragend!"),
+                (GradeScale.American, 2) => L("Sehr gut!"),
+                (GradeScale.American, 3) => L("Gut gemacht!"),
+                (GradeScale.American, 4) => L("Bestanden!"),
+                (GradeScale.American or GradeScale.Percent, _) => L("Noch nicht genügend"),
+                (_, 1) => L("Sehr gut!"),
+                (_, 2) => L("Gut!"),
+                (_, 3) => L("Befriedigend"),
+                (_, 4) => L("Ausreichend"),
+                (_, 5) => L("Mangelhaft"),
+                _ => L("Ungenügend"),
+            };
+        }
+    }
+}
+
 /// <summary>The settings of an exam ("Prüfung einrichten"); the app keeps them for every set.</summary>
 /// <param name="Minutes">Time limit in minutes; 0 = none.</param>
 /// <param name="Count">How many words are asked; 0 = all of them.</param>
 /// <param name="AnswerWith">The side that is answered (Both: chosen at random for each question).</param>
 /// <param name="StarredOnly">Only the starred cards (when the set has any).</param>
+/// <param name="Scale">The grades ("Notensystem").</param>
 public sealed record ExamSettings(int Minutes = 10, int Count = 20, AnswerWith AnswerWith = AnswerWith.Term,
-    ExamTolerance Tolerance = ExamTolerance.Half, bool StarredOnly = false) : IJsonEncodable
+    ExamTolerance Tolerance = ExamTolerance.Half, bool StarredOnly = false, GradeScale Scale = GradeScale.Swiss) : IJsonEncodable
 {
     public static readonly ExamSettings Default = new();
 
@@ -60,11 +135,13 @@ public sealed record ExamSettings(int Minutes = 10, int Count = 20, AnswerWith A
             json?["count"]?.FiniteNumber is { } c ? Nearest(c, CountChoices) : d.Count,
             EnumRaw.ParseJson<AnswerWith>(json?["answerWith"]) ?? d.AnswerWith,
             EnumRaw.ParseJson<ExamTolerance>(json?["tolerance"]) ?? d.Tolerance,
-            json?["starredOnly"]?.BoolValue ?? d.StarredOnly);
+            json?["starredOnly"]?.BoolValue ?? d.StarredOnly,
+            EnumRaw.ParseJson<GradeScale>(json?["scale"]) ?? d.Scale);
     }
 
     public JSONValue ToJson() => JSONValue.Obj(
-        ("minutes", Minutes), ("count", Count), ("answerWith", AnswerWith.ToJson()), ("tolerance", Tolerance.ToJson()), ("starredOnly", StarredOnly));
+        ("minutes", Minutes), ("count", Count), ("answerWith", AnswerWith.ToJson()), ("tolerance", Tolerance.ToJson()), ("starredOnly", StarredOnly),
+        ("scale", Scale.ToJson()));
 
     /// <summary>The choice nearest to value (the lower one on a tie); 0 ("none", "all") only for 0 or less.</summary>
     internal static int Nearest(double value, int[] choices)
@@ -111,13 +188,17 @@ public sealed record ExamItemResult(ExamQuestion Question, string Given, ExamMar
     public int Id => Question.Number;
 }
 
-/// <summary>The marked exam. ElapsedMs: time taken; TimedOut: the time ran out before it was handed in.</summary>
-public sealed record ExamResult(IReadOnlyList<ExamItemResult> Items, ExamTolerance Tolerance, double ElapsedMs, bool TimedOut)
+/// <summary>
+/// The marked exam. Scale: the grades it is marked with; ElapsedMs: time taken; TimedOut: the time ran out before it
+/// was handed in.
+/// </summary>
+public sealed record ExamResult(IReadOnlyList<ExamItemResult> Items, ExamTolerance Tolerance, double ElapsedMs, bool TimedOut,
+    GradeScale Scale = GradeScale.Swiss)
 {
     public double Points => Items.Sum(i => i.Points);
     public int MaxPoints => Items.Count;
-    /// <summary>The Swiss grade (1…6, tenths).</summary>
-    public double Grade => Exam.Grade(Points, MaxPoints);
+    /// <summary>The grade on the exam's scale.</summary>
+    public ExamGrade Grade => Exam.Grade(Points, MaxPoints, Scale);
 
     public int Count(ExamMark mark) => Items.Count(i => i.Mark == mark);
 
@@ -222,11 +303,37 @@ public static class Exam
 
     /// <summary>Marks the whole sheet (answers by question number).</summary>
     public static ExamResult Evaluate(IReadOnlyList<ExamQuestion> questions, IReadOnlyDictionary<int, string> answers, IReadOnlyList<Card> cards,
-        ExamTolerance tolerance, double elapsedMs, bool timedOut = false) =>
+        ExamTolerance tolerance, double elapsedMs, bool timedOut = false, GradeScale scale = GradeScale.Swiss) =>
         new(questions.Select(q => Mark(answers.GetValueOrDefault(q.Number) ?? "", q, cards, tolerance)).ToList(), tolerance,
-            Math.Max(0, double.IsFinite(elapsedMs) ? elapsedMs : 0), timedOut);
+            Math.Max(0, double.IsFinite(elapsedMs) ? elapsedMs : 0), timedOut, scale);
 
     // MARK: - The grade
+
+    /// <summary>
+    /// The grade for points of maxPoints on scale (Swiss: <see cref="Grade(double, int)"/>; the others by the share of
+    /// points, see <see cref="GradeScale"/>).
+    /// </summary>
+    public static ExamGrade Grade(double points, int maxPoints, GradeScale scale)
+    {
+        double clamped = maxPoints > 0 && double.IsFinite(points) ? Math.Min(maxPoints, Math.Max(0, points)) : 0;
+        double value = scale switch
+        {
+            GradeScale.German => Step(clamped, maxPoints, [92, 81, 67, 50, 30]),
+            GradeScale.American => Step(clamped, maxPoints, [90, 80, 70, 60]),
+            // Whole percent, halves up (exact: points are halves, so points × 100 is whole).
+            GradeScale.Percent => maxPoints > 0 ? Math.Round(100 * clamped / maxPoints, MidpointRounding.AwayFromZero) : 0,
+            _ => Grade(points, maxPoints),
+        };
+        return new ExamGrade(scale, value, maxPoints > 0 && clamped == maxPoints);
+    }
+
+    /// <summary>1 from the first share of points (percent), 2 from the second, …, one more below the last.</summary>
+    internal static double Step(double points, int maxPoints, int[] minimums)
+    {
+        // Points are halves, so points × 100 is exact: 23 of 25 is exactly 92 %.
+        int index = maxPoints > 0 ? Array.FindIndex(minimums, m => points * 100 >= (double)m * maxPoints) : -1;
+        return (index < 0 ? minimums.Length : index) + 1;
+    }
 
     /// <summary>
     /// The Swiss grade for points of maxPoints: 1 + 5 × points / maximum, rounded to tenths (6 = everything
@@ -325,6 +432,24 @@ public static class ExamCopy
         ExamTolerance.Strict => L("Nur ganz richtige Antworten geben einen Punkt."),
         ExamTolerance.Half => L("Ein kleiner Fehler kostet einen halben Punkt."),
         _ => L("Kleine Fehler kosten nichts."),
+    };
+
+    /// <summary>The scale's country ("Notensystem").</summary>
+    public static string ScaleTitle(GradeScale scale) => scale switch
+    {
+        GradeScale.German => L("Deutschland"),
+        GradeScale.American => L("USA"),
+        GradeScale.Percent => L("Prozent"),
+        _ => L("Schweiz"),
+    };
+
+    /// <summary>The scale's grades in a sentence.</summary>
+    public static string ScaleText(GradeScale scale) => scale switch
+    {
+        GradeScale.German => L("Von 1 bis 6. 1 ist die beste Note, bis 4 bestanden."),
+        GradeScale.American => L("Von A bis F. A ist die beste Note, bis D bestanden."),
+        GradeScale.Percent => L("Von 0 bis 100 Prozent. Ab 60 Prozent bestanden."),
+        _ => L("Von 6 bis 1, mit Zehnteln. 6 ist die beste Note, ab 4 bestanden."),
     };
 
     /// <summary>Which mistakes are small.</summary>

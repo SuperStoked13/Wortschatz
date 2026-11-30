@@ -1,7 +1,8 @@
 import Foundation
 
 // Prüfungsmodus (exam): a vocabulary test over a set on one page, graded like a test at school
-// with a Swiss grade from 1 to 6. Came first on the Mac; ported to Website/src/core/exam.js and Windows Exam.cs.
+// with a Swiss grade from 1 to 6 (or, as chosen, a German or American one or a percentage: `GradeScale`).
+// Came first on the Mac; ported to Website/src/core/exam.js (Swiss only) and Windows Exam.cs.
 //
 // Grading reuses the Write and Learn grader (`Grading`, `Synonyms`) in two passes: first with
 // only the forms that are no mistake at all (one of several answers, optional brackets,
@@ -29,6 +30,87 @@ public enum ExamTolerance: String, Codable, Sendable, CaseIterable, Hashable {
     }
 }
 
+/// The school grades an exam is marked with (`ExamSettings.scale`); Swiss unless chosen otherwise,
+/// in either language of the app.
+public enum GradeScale: String, Codable, Sendable, CaseIterable, Hashable {
+    /// 6 to 1 in tenths, 6 is the best, 4 passes (1 + 5 × the share of points).
+    case swiss
+    /// 1 to 6, 1 is the best, 4 passes (the IHK key: from 92, 81, 67, 50 and 30 %).
+    case german
+    /// A to F, A is the best, D passes (from 90, 80, 70 and 60 %).
+    case american
+    /// The share of points, 0 to 100 % in whole percent; 60 % passes (where the Swiss 4 is).
+    case percent
+}
+
+/// An exam's grade on its scale (`Exam.grade(points:of:scale:)`).
+public struct ExamGrade: Sendable, Equatable, Hashable {
+    /// How good the grade is: the results' colour (green from `.good`), confetti for `.top`.
+    public enum Level: Int, Sendable, Comparable {
+        case fail, pass, good, top
+
+        public static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    public let scale: GradeScale
+    /// Swiss: 1…6 in tenths (6 the best); German 1…6 (1 the best); American 1…5 for A…F; percent
+    /// 0…100.
+    public let value: Double
+    /// Every point.
+    public let isPerfect: Bool
+
+    public init(scale: GradeScale, value: Double, isPerfect: Bool) {
+        self.scale = scale
+        self.value = value
+        self.isPerfect = isPerfect
+    }
+
+    /// "5.3" (Swiss, always one decimal), "2" (German), "B" (American), "85 %" (percent).
+    public var text: String {
+        switch scale {
+        case .swiss: Exam.gradeText(value)
+        case .german: "\(Int(value))"
+        case .american: ["A", "B", "C", "D", "F"][min(4, max(0, Int(value) - 1))]
+        case .percent: L("%@ %%", "\(Int(value))")
+        }
+    }
+
+    public var level: Level {
+        switch scale {
+        case .swiss: value >= 5.5 ? .top : value >= 5 ? .good : value >= 4 ? .pass : .fail
+        // 1 (A) the best, 4 (D) the last that passes.
+        case .german, .american: value <= 1 ? .top : value <= 2 ? .good : value <= 4 ? .pass : .fail
+        case .percent: value >= 90 ? .top : value >= 80 ? .good : value >= 60 ? .pass : .fail
+        }
+    }
+
+    public var passes: Bool { level != .fail }
+
+    /// The results' title: the Swiss verdicts by grade (by share for a percentage), the grade's
+    /// name in Germany.
+    public var verdict: String {
+        if scale == .swiss { return Exam.verdict(value) }
+        if isPerfect { return L("Perfekt!") }
+        switch (scale, Int(value)) {
+        case (.percent, 90...): return L("Hervorragend!")
+        case (.percent, 80...): return L("Sehr gut!")
+        case (.percent, 70...): return L("Gut gemacht!")
+        case (.percent, 60...): return L("Bestanden!")
+        case (.american, 1): return L("Hervorragend!")
+        case (.american, 2): return L("Sehr gut!")
+        case (.american, 3): return L("Gut gemacht!")
+        case (.american, 4): return L("Bestanden!")
+        case (.american, _), (.percent, _): return L("Noch nicht genügend")
+        case (_, 1): return L("Sehr gut!")
+        case (_, 2): return L("Gut!")
+        case (_, 3): return L("Befriedigend")
+        case (_, 4): return L("Ausreichend")
+        case (_, 5): return L("Mangelhaft")
+        default: return L("Ungenügend")
+        }
+    }
+}
+
 /// The settings of an exam ("Prüfung einrichten"); the app keeps them for every set.
 public struct ExamSettings: Codable, Sendable, Equatable, Hashable {
     /// Time limit in minutes; 0 = none.
@@ -40,16 +122,19 @@ public struct ExamSettings: Codable, Sendable, Equatable, Hashable {
     public var tolerance: ExamTolerance
     /// Only the starred cards (when the set has any).
     public var starredOnly: Bool
+    /// The grades ("Notensystem").
+    public var scale: GradeScale
 
     public init(
         minutes: Int = 10, count: Int = 20, answerWith: AnswerWith = .term, tolerance: ExamTolerance = .half,
-        starredOnly: Bool = false
+        starredOnly: Bool = false, scale: GradeScale = .swiss
     ) {
         self.minutes = minutes
         self.count = count
         self.answerWith = answerWith
         self.tolerance = tolerance
         self.starredOnly = starredOnly
+        self.scale = scale
     }
 
     public static let `default` = ExamSettings()
@@ -69,6 +154,7 @@ public struct ExamSettings: Codable, Sendable, Equatable, Hashable {
         answerWith = o["answerWith"]?.stringValue.flatMap(AnswerWith.init(rawValue:)) ?? d.answerWith
         tolerance = o["tolerance"]?.stringValue.flatMap(ExamTolerance.init(rawValue:)) ?? d.tolerance
         starredOnly = o["starredOnly"]?.boolValue ?? d.starredOnly
+        scale = o["scale"]?.stringValue.flatMap(GradeScale.init(rawValue:)) ?? d.scale
     }
 
     /// The choice nearest to `value` (the lower one on a tie); 0 ("none", "all") only for 0 or less.
@@ -160,22 +246,28 @@ public struct ExamItemResult: Codable, Sendable, Equatable, Hashable, Identifiab
 public struct ExamResult: Codable, Sendable, Equatable, Hashable {
     public var items: [ExamItemResult]
     public var tolerance: ExamTolerance
+    /// The grades it is marked with.
+    public var scale: GradeScale
     /// Time taken (ms).
     public var elapsedMs: Double
     /// The time ran out before the exam was handed in.
     public var timedOut: Bool
 
-    public init(items: [ExamItemResult], tolerance: ExamTolerance, elapsedMs: Double, timedOut: Bool) {
+    public init(
+        items: [ExamItemResult], tolerance: ExamTolerance, scale: GradeScale = .swiss, elapsedMs: Double,
+        timedOut: Bool
+    ) {
         self.items = items
         self.tolerance = tolerance
+        self.scale = scale
         self.elapsedMs = elapsedMs
         self.timedOut = timedOut
     }
 
     public var points: Double { items.reduce(0) { $0 + $1.points } }
     public var maxPoints: Int { items.count }
-    /// The Swiss grade (1…6, tenths).
-    public var grade: Double { Exam.grade(points: points, of: maxPoints) }
+    /// The grade on the exam's scale.
+    public var grade: ExamGrade { Exam.grade(points: points, of: maxPoints, scale: scale) }
 
     public func count(_ mark: ExamMark) -> Int { items.count { $0.mark == mark } }
 
@@ -304,14 +396,37 @@ public enum Exam {
     /// Marks the whole sheet (`answers` by question number).
     public static func evaluate(
         _ questions: [ExamQuestion], answers: [Int: String], cards: [Card], tolerance: ExamTolerance,
-        elapsedMs: Double, timedOut: Bool = false
+        scale: GradeScale = .swiss, elapsedMs: Double, timedOut: Bool = false
     ) -> ExamResult {
         ExamResult(
             items: questions.map { mark(answers[$0.number] ?? "", question: $0, cards: cards, tolerance: tolerance) },
-            tolerance: tolerance, elapsedMs: max(0, elapsedMs.isFinite ? elapsedMs : 0), timedOut: timedOut)
+            tolerance: tolerance, scale: scale, elapsedMs: max(0, elapsedMs.isFinite ? elapsedMs : 0),
+            timedOut: timedOut)
     }
 
     // MARK: - The grade
+
+    /// The grade for `points` of `maxPoints` on `scale` (Swiss: `grade(points:of:)`; the others by
+    /// the share of points, see `GradeScale`).
+    public static func grade(points: Double, of maxPoints: Int, scale: GradeScale) -> ExamGrade {
+        let clamped = maxPoints > 0 && points.isFinite ? min(Double(maxPoints), max(0, points)) : 0
+        let value: Double =
+            switch scale {
+            case .swiss: grade(points: points, of: maxPoints)
+            case .german: step(clamped, of: maxPoints, from: [92, 81, 67, 50, 30])
+            case .american: step(clamped, of: maxPoints, from: [90, 80, 70, 60])
+            // Whole percent, halves up (exact: points are halves, so points × 100 is whole).
+            case .percent: maxPoints > 0 ? (100 * clamped / Double(maxPoints)).rounded() : 0
+            }
+        return ExamGrade(scale: scale, value: value, isPerfect: maxPoints > 0 && clamped == Double(maxPoints))
+    }
+
+    /// 1 from the first share of points (percent), 2 from the second, …, one more below the last.
+    static func step(_ points: Double, of maxPoints: Int, from minimums: [Int]) -> Double {
+        // Points are halves, so points × 100 is exact: 23 of 25 is exactly 92 %.
+        let index = maxPoints > 0 ? minimums.firstIndex { points * 100 >= Double($0 * maxPoints) } : nil
+        return Double((index ?? minimums.count) + 1)
+    }
 
     /// The Swiss grade for `points` of `maxPoints`: 1 + 5 × points / maximum, rounded to tenths
     /// (6 = everything right, 4 = half the points, the pass mark).
@@ -385,6 +500,26 @@ public enum ExamCopy {
         case .strict: L("Nur ganz richtige Antworten geben einen Punkt.")
         case .half: L("Ein kleiner Fehler kostet einen halben Punkt.")
         case .lenient: L("Kleine Fehler kosten nichts.")
+        }
+    }
+
+    /// The scale's country ("Notensystem").
+    public static func scaleTitle(_ scale: GradeScale) -> String {
+        switch scale {
+        case .swiss: L("Schweiz")
+        case .german: L("Deutschland")
+        case .american: L("USA")
+        case .percent: L("Prozent")
+        }
+    }
+
+    /// The scale's grades in a sentence.
+    public static func scaleText(_ scale: GradeScale) -> String {
+        switch scale {
+        case .swiss: L("Von 6 bis 1, mit Zehnteln. 6 ist die beste Note, ab 4 bestanden.")
+        case .german: L("Von 1 bis 6. 1 ist die beste Note, bis 4 bestanden.")
+        case .american: L("Von A bis F. A ist die beste Note, bis D bestanden.")
+        case .percent: L("Von 0 bis 100 Prozent. Ab 60 Prozent bestanden.")
         }
     }
 

@@ -4,7 +4,8 @@ import SwiftUI
 import WortschatzCore
 
 /// Runs one exam screen (Prüfungsmodus): the settings ("Prüfung einrichten"), the sheet with
-/// every question on one page and its time limit, and the marked result with a Swiss grade.
+/// every question on one page and its time limit, and the marked result with a grade (Swiss unless
+/// another `GradeScale` is chosen).
 /// An exam records nothing: mastery stays with Lernen and Schreiben, and the result offers to
 /// learn the words that went wrong.
 ///
@@ -201,14 +202,14 @@ final class ExamController {
         if timedOut { KeyActionGate.hold(for: .milliseconds(1200)) }
         let elapsed = startedAt.map { clock().timeIntervalSince($0) * 1000 } ?? 0
         let marked = Exam.evaluate(
-            questions, answers: answers, cards: set.cards, tolerance: settings.tolerance, elapsedMs: elapsed,
-            timedOut: timedOut)
+            questions, answers: answers, cards: set.cards, tolerance: settings.tolerance, scale: settings.scale,
+            elapsedMs: elapsed, timedOut: timedOut)
         result = marked
         withAnimation(Motion.animation(Motion.soft(0.42), reduceMotion: StudyEntrance.reducesMotion)) {
             phase = .results
         }
         guard isLive else { return }
-        let passed = Exam.passes(marked.grade)
+        let passed = marked.grade.passes
         passed ? Haptics.success() : Haptics.failure()
         SoundEffects.shared.play(passed ? .finished : .roundDone)
         if timedOut {
@@ -216,7 +217,7 @@ final class ExamController {
                 String(localized: "Die Zeit ist um. Deine Prüfung wurde abgegeben."), tone: .warning,
                 systemImage: "clock.badge.exclamationmark")
         }
-        Announcer.announce(String(localized: "Note \(Exam.gradeText(marked.grade)). \(ExamCopy.scoreLine(marked))."))
+        Announcer.announce(String(localized: "Note \(marked.grade.text). \(ExamCopy.scoreLine(marked))."))
     }
 
     /// "Falsche nochmals prüfen": a new sheet with only the words to practise.

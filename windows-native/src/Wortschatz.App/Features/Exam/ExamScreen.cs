@@ -230,6 +230,8 @@ public sealed class ExamScreen : Screen
             Segmented(EnumRaw.All<ExamTolerance>().Select(t => (t, ExamCopy.ToleranceTitle(t))).ToList(), _settings.Tolerance,
                 v => Change(_settings with { Tolerance = v }), 104));
         ToolTip.SetTip(tolerance, ExamCopy.SmallMistakesText);
+        var scale = Row(L("Notensystem"), IconName.Flag, ExamCopy.ScaleText(_settings.Scale),
+            Menu<GradeScale>(EnumRaw.All<GradeScale>().Select(g => (g, ExamCopy.ScaleTitle(g))).ToList(), _settings.Scale, v => Change(_settings with { Scale = v })));
         var rows = new List<Control>
         {
             Row(L("Wörter"), IconName.Stack, countCaption, Segmented(counts, shownCount, v => Change(_settings with { Count = v }), counts.Count > 4 ? 64 : 76)),
@@ -239,6 +241,7 @@ public sealed class ExamScreen : Screen
                 Segmented<AnswerWith>([(AnswerWith.Term, names.Term.Label), (AnswerWith.Definition, names.Definition.Label), (AnswerWith.Both, L("Beides"))], _settings.AnswerWith,
                     v => Change(_settings with { AnswerWith = v }), 100)),
             tolerance,
+            scale,
         };
         // Starred cards that can be asked (both sides filled in; Mac: starredCount).
         int starred = Core.Exam.Scope(set.Cards, ExamSettings.Default).Count(c => c.Starred);
@@ -666,16 +669,16 @@ public sealed class ExamScreen : Screen
         if (_stage != Stage.Sheet || Set is not { } set) return;
         _timer?.Stop();
         var answers = _fields.ToDictionary(f => f.Key, f => f.Value.Text ?? "");
-        _result = Core.Exam.Evaluate(_questions, answers, set.Cards, _settings.Tolerance, TimeUtil.NowMs() - _startedAt, timedOut);
+        _result = Core.Exam.Evaluate(_questions, answers, set.Cards, _settings.Tolerance, TimeUtil.NowMs() - _startedAt, timedOut, _settings.Scale);
         _stage = Stage.Results;
         // Mac: KeyActionGate – a key pressed for the next question must not end the results unseen.
         _keysBlockedUntil = TimeUtil.NowMs() + (timedOut ? 1200 : 280);
         _resultAppeared = true;
-        if (Core.Exam.Passes(_result.Grade)) Services.Haptics.Success();
+        if (_result.Grade.Passes) Services.Haptics.Success();
         else Services.Haptics.Failure();
-        Model.Sounds.Play(Core.Exam.Passes(_result.Grade) ? Services.SoundEffects.Sound.Finished : Services.SoundEffects.Sound.RoundDone);
+        Model.Sounds.Play(_result.Grade.Passes ? Services.SoundEffects.Sound.Finished : Services.SoundEffects.Sound.RoundDone);
         if (timedOut) Model.ShowToast(new ToastMessage(L("Die Zeit ist um. Deine Prüfung wurde abgegeben."), ToastTone.Warning));
-        Announcer.Announce(L($"Note {Core.Exam.GradeText(_result.Grade)}. {ExamCopy.ScoreLine(_result)}."));
+        Announcer.Announce(L($"Note {_result.Grade.Text}. {ExamCopy.ScoreLine(_result)}."));
         base.Refresh();
         _resultAppeared = false;
         // The grade on top: the results opened where the last answer was (in the middle of the list, Joan's phone
@@ -696,8 +699,8 @@ public sealed class ExamScreen : Screen
         var stack = Ui.V(32, GradeHero(r), ResultTiles(r), AnswerList(r));
         stack.MaxWidth = 820;
         stack.Margin = PageMargin(24);
-        if (r.Grade < 5.5) return stack;
-        // Confetti for a grade of 5.5 or more (Mac: ExamCelebration), only when the results appear.
+        if (r.Grade.Level != GradeLevel.Top) return stack;
+        // Confetti for the best grades (Swiss 5.5 or more, Mac: ExamCelebration), only when the results appear.
         var layer = new Grid();
         layer.Children.Add(stack);
         layer.Children.Add(new CelebrationView { Origin = new Point(0.5, 0.1), PlaysOnAttach = _resultAppeared });
@@ -707,9 +710,14 @@ public sealed class ExamScreen : Screen
     /// <summary>The grade in a large circle that settles in, the verdict, the points and the time (Mac: ExamGradeHero).</summary>
     Control GradeHero(ExamResult r)
     {
-        double grade = r.Grade;
-        // Green from 5, the accent from 4, amber below (Mac: ExamGradeStyle).
-        var pal = grade >= 5 ? P.Success : grade >= 4 ? new StatusPalette(P.Accent, P.AccentText, P.AccentSoft) : P.Warning;
+        var grade = r.Grade;
+        // Green for a good grade (Swiss from 5), the accent for a pass, amber below (Mac: ExamGradeStyle).
+        var pal = grade.Level switch
+        {
+            GradeLevel.Top or GradeLevel.Good => P.Success,
+            GradeLevel.Pass => new StatusPalette(P.Accent, P.AccentText, P.AccentSoft),
+            _ => P.Warning,
+        };
         var circle = new Border
         {
             Width = 132, Height = 132, CornerRadius = new CornerRadius(66), Background = ProgressLine.Gradient(pal.Fill),
@@ -718,15 +726,16 @@ public sealed class ExamScreen : Screen
         };
         var noteLabel = Ui.Text(L("Note"), 13, FontWeight.SemiBold, Colors.White, font: WsTheme.Prompt);
         noteLabel.Opacity = 0.85;
-        var gradeText = Ui.Text(Core.Exam.GradeText(grade), 50, FontWeight.Bold, Colors.White, font: WsTheme.Prompt);
+        // Smaller for "85 %" and "100 %", so they fit the circle.
+        var gradeText = Ui.Text(grade.Text, grade.Text.Length > 3 ? 38 : 50, FontWeight.Bold, Colors.White, font: WsTheme.Prompt);
         foreach (var t in new[] { noteLabel, gradeText }) t.HorizontalAlignment = HorizontalAlignment.Center;
         var inner = Ui.V(0, noteLabel, gradeText);
         inner.VerticalAlignment = VerticalAlignment.Center;
         circle.Child = inner;
-        AutomationProperties.SetName(circle, L($"Note {Core.Exam.GradeText(grade)}"));
+        AutomationProperties.SetName(circle, L($"Note {grade.Text}"));
         if (_resultAppeared) Effects.Of(circle).Enter(new Placement(Scale: 0.86, Opacity: 0), Motion.Arrive(0.6).Delayed(0.1));
         int seconds = (int)Math.Round(r.ElapsedMs / 1000);
-        var verdict = Ui.Text(Core.Exam.Verdict(grade), 34, FontWeight.Bold, wrap: TextWrapping.Wrap, font: WsTheme.Prompt, align: TextAlignment.Center);
+        var verdict = Ui.Text(grade.Verdict, 34, FontWeight.Bold, wrap: TextWrapping.Wrap, font: WsTheme.Prompt, align: TextAlignment.Center);
         AutomationProperties.SetHeadingLevel(verdict, 1);
         var subtitle = Ui.Text(L($"{ExamCopy.ScoreLine(r)} in {ExamTime.Clock(seconds)}"), 18, color: P.TextSecondary, wrap: TextWrapping.Wrap, align: TextAlignment.Center);
         verdict.HorizontalAlignment = subtitle.HorizontalAlignment = HorizontalAlignment.Center;

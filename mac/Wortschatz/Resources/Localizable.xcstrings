@@ -2674,6 +2674,17 @@
         }
       }
     },
+    "Ausreichend" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sufficient"
+          }
+        }
+      }
+    },
     "Auswählen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2914,6 +2925,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Command-Return"
+          }
+        }
+      }
+    },
+    "Befriedigend" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satisfactory"
           }
         }
       }
@@ -4176,6 +4198,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "German"
+          }
+        }
+      }
+    },
+    "Deutschland" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Germany"
           }
         }
       }
@@ -6360,6 +6393,17 @@
         }
       }
     },
+    "Gut!" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Good!"
+          }
+        }
+      }
+    },
     "Guten Abend" : {
       "localizations" : {
         "en" : {
@@ -7865,6 +7909,17 @@
         }
       }
     },
+    "Mangelhaft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poor"
+          }
+        }
+      }
+    },
     "Markiere Begriffe mit dem Stern, um nur sie zu üben." : {
       "localizations" : {
         "en" : {
@@ -8638,6 +8693,16 @@
         }
       }
     },
+    "Notensystem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grading scale"
+          }
+        }
+      }
+    },
     "Nur Gross-/Kleinschreibung falsch" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9060,6 +9125,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Missing pronoun"
+          }
+        }
+      }
+    },
+    "Prozent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percent"
           }
         }
       }
@@ -9564,6 +9640,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Written – until it all sticks"
+          }
+        }
+      }
+    },
+    "Schweiz" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switzerland"
           }
         }
       }
@@ -10459,6 +10546,17 @@
         }
       }
     },
+    "USA" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USA"
+          }
+        }
+      }
+    },
     "Umdrehen" : {
       "localizations" : {
         "en" : {
@@ -10486,6 +10584,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Untitled Study Set"
+          }
+        }
+      }
+    },
+    "Ungenügend" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insufficient"
           }
         }
       }
@@ -10597,6 +10706,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vocabulary list to import"
+          }
+        }
+      }
+    },
+    "Von 0 bis 100 Prozent. Ab 60 Prozent bestanden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From 0 to 100 percent. 60 percent or more passes."
+          }
+        }
+      }
+    },
+    "Von 1 bis 6. 1 ist die beste Note, bis 4 bestanden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From 1 to 6. 1 is the best grade; 4 or better passes."
+          }
+        }
+      }
+    },
+    "Von 6 bis 1, mit Zehnteln. 6 ist die beste Note, ab 4 bestanden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From 6 to 1, in tenths. 6 is the best grade; 4 or above passes."
+          }
+        }
+      }
+    },
+    "Von A bis F. A ist die beste Note, bis D bestanden." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From A to F. A is the best grade; D or better passes."
           }
         }
       }

@@ -122,7 +122,8 @@ struct ExamTests {
         #expect(result.count(.correct) == 2)
         #expect(result.count(.minor) == 1)
         #expect(result.count(.blank) == 1)
-        #expect(result.grade == 4.1)
+        #expect(result.grade.value == 4.1)
+        #expect(result.grade.scale == .swiss)
         #expect(result.cardIdsToPractise == ["c2", "c7"])
         #expect(ExamCopy.scoreLine(result) == "2.5 von 4 Punkten")
         #expect(ExamCopy.markLabel(result.items[1]) == "Halber Punkt")
@@ -153,6 +154,65 @@ struct ExamTests {
         #expect(!Exam.passes(3.9))
         #expect(Exam.verdict(6) == "Perfekt!")
         #expect(Exam.verdict(3.5) == "Noch nicht genügend")
+        // On the Swiss scale the grade is the same as before the other scales.
+        let swiss = Exam.grade(points: 17, of: 20, scale: .swiss)
+        #expect(swiss.value == 5.3 && swiss.text == "5.3" && swiss.level == .good && swiss.verdict == "Sehr gut!")
+        #expect(Exam.grade(points: 18, of: 20, scale: .swiss).level == .top)
+        #expect(Exam.grade(points: 12, of: 20, scale: .swiss).level == .pass)
+        #expect(!Exam.grade(points: 11.5, of: 20, scale: .swiss).passes)
+    }
+
+    @Test func theOtherScales() {
+        func grade(_ points: Double, _ max: Int, _ scale: GradeScale) -> ExamGrade {
+            Exam.grade(points: points, of: max, scale: scale)
+        }
+        // Germany (IHK key): 92, 81, 67, 50, 30 %; exactly on a line counts.
+        #expect([25, 23, 22.5, 20.5, 17, 16.5, 12.5, 12, 7.5, 7, 0].map { grade($0, 25, .german).text }
+            == ["1", "1", "2", "2", "3", "4", "4", "5", "5", "6", "6"])
+        #expect(grade(25, 25, .german).verdict == "Perfekt!")
+        #expect(grade(23, 25, .german).verdict == "Sehr gut!")
+        #expect(grade(20.5, 25, .german).verdict == "Gut!")
+        #expect(grade(20, 25, .german).verdict == "Befriedigend")
+        #expect(grade(17, 25, .german).verdict == "Befriedigend")
+        #expect(grade(12.5, 25, .german).verdict == "Ausreichend")
+        #expect(grade(12.5, 25, .german).passes)
+        #expect(grade(12, 25, .german).verdict == "Mangelhaft")
+        #expect(!grade(12, 25, .german).passes)
+        #expect(grade(7, 25, .german).verdict == "Ungenügend")
+        // Percent: whole percent, halves up; 60 % passes.
+        #expect([20, 18, 17, 12, 11.5, 0].map { grade($0, 20, .percent).text }
+            == ["100 %", "90 %", "85 %", "60 %", "58 %", "0 %"])
+        #expect(grade(1, 8, .percent).text == "13 %")
+        #expect(grade(2, 3, .percent).text == "67 %")
+        #expect(grade(119, 200, .percent).passes)
+        #expect(grade(20, 20, .percent).verdict == "Perfekt!")
+        #expect(grade(18, 20, .percent).verdict == "Hervorragend!")
+        #expect(grade(17, 20, .percent).verdict == "Sehr gut!")
+        #expect(grade(14, 20, .percent).verdict == "Gut gemacht!")
+        #expect(grade(12, 20, .percent).verdict == "Bestanden!")
+        #expect(grade(11.5, 20, .percent).verdict == "Noch nicht genügend")
+        #expect([18, 17, 12, 11.5].map { grade($0, 20, .percent).level } == [.top, .good, .pass, .fail])
+        // USA: 90, 80, 70, 60 %.
+        #expect([10, 9, 8.5, 8, 7, 6, 5.5, 0].map { grade($0, 10, .american).text }
+            == ["A", "A", "B", "B", "C", "D", "F", "F"])
+        #expect(grade(9, 10, .american).verdict == "Hervorragend!")
+        #expect(grade(6, 10, .american).verdict == "Bestanden!")
+        #expect(grade(5.5, 10, .american).verdict == "Noch nicht genügend")
+        // Colours and confetti: the best grade is .top, the second .good, a pass .pass.
+        #expect(grade(9, 10, .american).level == .top)
+        #expect(grade(8, 10, .american).level == .good)
+        #expect(grade(6, 10, .american).level == .pass)
+        #expect(grade(5.5, 10, .american).level == .fail)
+        // Nothing asked, or numbers out of range: the worst grade, or every point at most.
+        #expect(grade(3, 0, .german).text == "6")
+        #expect(grade(3, 0, .american).text == "F")
+        #expect(grade(30, 25, .german).verdict == "Perfekt!")
+        #expect(grade(-2, 20, .percent).text == "0 %")
+        #expect(grade(3, 0, .percent).text == "0 %")
+        #expect(grade(.nan, 20, .american).text == "F")
+        // The result carries its scale.
+        let result = ExamResult(items: [], tolerance: .half, scale: .american, elapsedMs: 0, timedOut: false)
+        #expect(result.grade.scale == .american)
     }
 
     @Test func settingsAreReadLeniently() throws {
@@ -160,8 +220,13 @@ struct ExamTests {
         let s = try JSONDecoder().decode(ExamSettings.self, from: Data(json.utf8))
         // Unknown keys ("examples" of an earlier version) are ignored.
         #expect(s == ExamSettings(minutes: 15, count: 0, answerWith: .both, tolerance: .half))
+        #expect(s.scale == .swiss)
         let round = try JSONDecoder().decode(ExamSettings.self, from: JSONEncoder().encode(s))
         #expect(round == s)
+        let percent = try JSONDecoder().decode(ExamSettings.self, from: Data(#"{"scale": "percent"}"#.utf8))
+        #expect(percent == ExamSettings(scale: .percent))
+        #expect(try JSONDecoder().decode(ExamSettings.self, from: JSONEncoder().encode(percent)) == percent)
+        #expect(try JSONDecoder().decode(ExamSettings.self, from: Data(#"{"scale": "french"}"#.utf8)).scale == .swiss)
         #expect(ExamCopy.minutes(0) == "Ohne Zeitlimit")
         #expect(ExamCopy.minutes(1) == "1 Minute")
     }

@@ -13,7 +13,7 @@ public enum IconName
     App, Minimize, Maximize, Restore, Close, Search, Home, Plus, Flame, Gear, Play, Target, Trophy, ChevronLeft, ChevronRight,
     Speaker, Sliders, Star, StarFilled, Check, CheckCircle, X, Pencil, Trash, Cards, Keyboard, Book, Upload, Download, Copy, Shuffle,
     Undo, Sparkles, Stack, Magnifier, Clock, Moon, Sun, Exam, Info, Repeat, RotateCcw, PartyPopper, Lightbulb, Warning, Octagon, More,
-    Hand, EqualCircle, Menu, Camera, ArrowDown, ArrowDownCircle,
+    Hand, EqualCircle, Menu, Camera, ArrowDown, ArrowDownCircle, Flag,
 }
 
 public static class Icons
@@ -89,6 +89,8 @@ public static class Icons
         [IconName.Hand] = ("M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15", false),
         [IconName.EqualCircle] = ("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM8.5 10h7M8.5 14h7", false),
         [IconName.Info] = ("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM12 11v5M12 8h.01", false),
+        // A pennant: the exam's "Notensystem" (Mac: flag).
+        [IconName.Flag] = ("M5 21V4M5 4h13l-3 4.5 3 4.5H5", false),
     };
 
     /// <summary>An icon of <paramref name="size"/> px in <paramref name="color"/>.</summary>

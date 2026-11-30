@@ -113,7 +113,8 @@ public class ExamTests
         Assert.Equal(2, result.Count(ExamMark.Correct));
         Assert.Equal(1, result.Count(ExamMark.Minor));
         Assert.Equal(1, result.Count(ExamMark.Blank));
-        Assert.Equal(4.1, result.Grade);
+        Assert.Equal(4.1, result.Grade.Value);
+        Assert.Equal(GradeScale.Swiss, result.Grade.Scale);
         Assert.Equal(["c2", "c7"], result.CardIdsToPractise);
         Assert.Equal("2.5 von 4 Punkten", ExamCopy.ScoreLine(result));
         Assert.Equal("Halber Punkt", ExamCopy.MarkLabel(result.Items[1]));
@@ -144,6 +145,64 @@ public class ExamTests
         Assert.False(Exam.Passes(3.9));
         Assert.Equal("Perfekt!", Exam.Verdict(6));
         Assert.Equal("Noch nicht genügend", Exam.Verdict(3.5));
+        // On the Swiss scale the grade is the same as before the other scales.
+        var swiss = Exam.Grade(17, 20, GradeScale.Swiss);
+        Assert.Equal((5.3, "5.3", GradeLevel.Good, "Sehr gut!"), (swiss.Value, swiss.Text, swiss.Level, swiss.Verdict));
+        Assert.Equal(GradeLevel.Top, Exam.Grade(18, 20, GradeScale.Swiss).Level);
+        Assert.Equal(GradeLevel.Pass, Exam.Grade(12, 20, GradeScale.Swiss).Level);
+        Assert.False(Exam.Grade(11.5, 20, GradeScale.Swiss).Passes);
+    }
+
+    [Fact]
+    public void TheOtherScales()
+    {
+        static ExamGrade G(double points, int max, GradeScale scale) => Exam.Grade(points, max, scale);
+        // Germany (IHK key): 92, 81, 67, 50, 30 %; exactly on a line counts.
+        Assert.Equal(["1", "1", "2", "2", "3", "4", "4", "5", "5", "6", "6"],
+            new[] { 25, 23, 22.5, 20.5, 17, 16.5, 12.5, 12, 7.5, 7, 0 }.Select(p => G(p, 25, GradeScale.German).Text).ToList());
+        Assert.Equal("Perfekt!", G(25, 25, GradeScale.German).Verdict);
+        Assert.Equal("Sehr gut!", G(23, 25, GradeScale.German).Verdict);
+        Assert.Equal("Gut!", G(20.5, 25, GradeScale.German).Verdict);
+        Assert.Equal("Befriedigend", G(20, 25, GradeScale.German).Verdict);
+        Assert.Equal("Ausreichend", G(12.5, 25, GradeScale.German).Verdict);
+        Assert.True(G(12.5, 25, GradeScale.German).Passes);
+        Assert.Equal("Mangelhaft", G(12, 25, GradeScale.German).Verdict);
+        Assert.False(G(12, 25, GradeScale.German).Passes);
+        Assert.Equal("Ungenügend", G(7, 25, GradeScale.German).Verdict);
+        // Percent: whole percent, halves up; 60 % passes.
+        Assert.Equal(["100 %", "90 %", "85 %", "60 %", "58 %", "0 %"],
+            new[] { 20, 18, 17, 12, 11.5, 0 }.Select(p => G(p, 20, GradeScale.Percent).Text).ToList());
+        Assert.Equal("13 %", G(1, 8, GradeScale.Percent).Text);
+        Assert.Equal("67 %", G(2, 3, GradeScale.Percent).Text);
+        Assert.True(G(119, 200, GradeScale.Percent).Passes);
+        Assert.Equal("Perfekt!", G(20, 20, GradeScale.Percent).Verdict);
+        Assert.Equal("Hervorragend!", G(18, 20, GradeScale.Percent).Verdict);
+        Assert.Equal("Sehr gut!", G(17, 20, GradeScale.Percent).Verdict);
+        Assert.Equal("Gut gemacht!", G(14, 20, GradeScale.Percent).Verdict);
+        Assert.Equal("Bestanden!", G(12, 20, GradeScale.Percent).Verdict);
+        Assert.Equal("Noch nicht genügend", G(11.5, 20, GradeScale.Percent).Verdict);
+        Assert.Equal([GradeLevel.Top, GradeLevel.Good, GradeLevel.Pass, GradeLevel.Fail],
+            new[] { 18, 17, 12, 11.5 }.Select(p => G(p, 20, GradeScale.Percent).Level).ToList());
+        // USA: 90, 80, 70, 60 %.
+        Assert.Equal(["A", "A", "B", "B", "C", "D", "F", "F"],
+            new[] { 10, 9, 8.5, 8, 7, 6, 5.5, 0 }.Select(p => G(p, 10, GradeScale.American).Text).ToList());
+        Assert.Equal("Hervorragend!", G(9, 10, GradeScale.American).Verdict);
+        Assert.Equal("Bestanden!", G(6, 10, GradeScale.American).Verdict);
+        Assert.Equal("Noch nicht genügend", G(5.5, 10, GradeScale.American).Verdict);
+        // Colours and confetti: the best grade is Top, the second Good, a pass Pass.
+        Assert.Equal(GradeLevel.Top, G(9, 10, GradeScale.American).Level);
+        Assert.Equal(GradeLevel.Good, G(8, 10, GradeScale.American).Level);
+        Assert.Equal(GradeLevel.Pass, G(6, 10, GradeScale.American).Level);
+        Assert.Equal(GradeLevel.Fail, G(5.5, 10, GradeScale.American).Level);
+        // Nothing asked, or numbers out of range: the worst grade, or every point at most.
+        Assert.Equal("6", G(3, 0, GradeScale.German).Text);
+        Assert.Equal("F", G(3, 0, GradeScale.American).Text);
+        Assert.Equal("Perfekt!", G(30, 25, GradeScale.German).Verdict);
+        Assert.Equal("0 %", G(-2, 20, GradeScale.Percent).Text);
+        Assert.Equal("0 %", G(3, 0, GradeScale.Percent).Text);
+        Assert.Equal("F", G(double.NaN, 20, GradeScale.American).Text);
+        // The result carries its scale.
+        Assert.Equal(GradeScale.American, new ExamResult([], ExamTolerance.Half, 0, false, GradeScale.American).Grade.Scale);
     }
 
     [Fact]
@@ -152,7 +211,12 @@ public class ExamTests
         var s = ExamSettings.FromJson(JSONValue.Parse("""{"minutes": 15.7, "count": -3, "answerWith": "both", "tolerance": "nope", "examples": true}"""));
         // Unknown keys ("examples" of an earlier version) are ignored.
         Assert.Equal(new ExamSettings(15, 0, AnswerWith.Both, ExamTolerance.Half), s);
+        Assert.Equal(GradeScale.Swiss, s.Scale);
         Assert.Equal(s, ExamSettings.FromJson(JSONValue.Parse(s.ToJson().ToJsonString())));
+        var percent = ExamSettings.FromJson(JSONValue.Parse("""{"scale": "percent"}"""));
+        Assert.Equal(new ExamSettings(Scale: GradeScale.Percent), percent);
+        Assert.Equal(percent, ExamSettings.FromJson(JSONValue.Parse(percent.ToJson().ToJsonString())));
+        Assert.Equal(GradeScale.Swiss, ExamSettings.FromJson(JSONValue.Parse("""{"scale": "french"}""")).Scale);
         Assert.Equal("Ohne Zeitlimit", ExamCopy.Minutes(0));
         Assert.Equal("1 Minute", ExamCopy.Minutes(1));
     }

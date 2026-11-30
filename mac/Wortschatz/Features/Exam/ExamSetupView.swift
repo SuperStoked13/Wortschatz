@@ -2,7 +2,8 @@ import SwiftUI
 import WortschatzCore
 
 /// "Prüfung einrichten": how many words, the time limit, the direction, what a small mistake
-/// costs and (with starred cards) only the starred ones. Every change is kept for every set.
+/// costs, the grades ("Notensystem", Swiss by default) and (with starred cards) only the starred
+/// ones. Every change is kept for every set.
 /// "Prüfung starten ↩" in the bar.
 struct ExamSetupView: View {
     let controller: ExamController
@@ -119,6 +120,20 @@ struct ExamSetupView: View {
                     .labelsHidden()
                 }
                 .help(ExamCopy.smallMistakesText)
+                Divider()
+                ExamSettingRow(
+                    title: String(localized: "Notensystem"), systemImage: "flag",
+                    caption: ExamCopy.scaleText(settings.scale)
+                ) {
+                    Picker("Notensystem", selection: binding(\.scale)) {
+                        ForEach(GradeScale.allCases, id: \.self) { scale in
+                            Text(ExamCopy.scaleTitle(scale)).tag(scale)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                }
                 if controller.starredCount > 0 {
                     Divider()
                     ExamToggleRow(
