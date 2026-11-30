@@ -38,14 +38,18 @@ erscheint nicht auf der Seite.
 
 ## Nächste Version
 
+## 1.9 – 2026-11-30
+
 - Verbessert (Mac): Fotos, Screenshots und gescannte PDFs werden etwa dreimal so schnell gelesen.
   EN: Photos, screenshots and scanned PDFs are read about three times as fast.
 - Verbessert (Mac): CSV-Dateien mit mehr als zwei Spalten (etwa mit Beispielsätzen) oder mit Zeilenumbrüchen in Zellen werden richtig importiert, ebenso Textexporte aus Anki.
   EN: CSV files with more than two columns (such as example sentences) or with line breaks inside cells are imported correctly, and so are text exports from Anki.
+- Neu (Mac): In der «Prüfung» lässt sich unter «Notensystem» wählen, wie benotet wird: wie in der Schweiz (6 bis 1, weiterhin voreingestellt), in Deutschland (1 bis 6), in den USA (A bis F) oder in Prozent.
+  EN: In «Test mode», «Grading scale» lets you choose how your test is graded: as in Switzerland (6 to 1, still the default), Germany (1 to 6) or the USA (A to F), or in percent.
 
 ## 1.8.5 – 2026-11-30
 
-- Neu: In der «Prüfung» lässt sich unter «Notensystem» wählen, wie benotet wird: wie in der Schweiz (6 bis 1, weiterhin voreingestellt), in Deutschland (1 bis 6), in den USA (A bis F) oder in Prozent.
+- Neu (Windows): In der «Prüfung» lässt sich unter «Notensystem» wählen, wie benotet wird: wie in der Schweiz (6 bis 1, weiterhin voreingestellt), in Deutschland (1 bis 6), in den USA (A bis F) oder in Prozent.
   EN: In «Test mode», «Grading scale» lets you choose how your test is graded: as in Switzerland (6 to 1, still the default), Germany (1 to 6) or the USA (A to F), or in percent.
 
 ## 1.8.4 – 2026-11-26
