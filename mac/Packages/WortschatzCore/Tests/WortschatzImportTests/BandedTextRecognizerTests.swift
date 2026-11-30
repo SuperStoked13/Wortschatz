@@ -86,10 +86,53 @@ struct BandedTextRecognizerTests {
         }
         let expected = BandedTextRecognizer.regions(
             for: Size(width: 1200, height: 1800), bandHeights: [600, 1000], overlap: 0.25, singlePassHeight: 900, splitWidth: 1000)
-        #expect(sizes.sizes == expected.map { Size(width: $0.width, height: $0.height) })
+        // Passes run concurrently, so they may start in any order.
+        func sorted(_ sizes: [Size]) -> [Size] { sizes.sorted { ($0.width, $0.height) < ($1.width, $1.height) } }
+        #expect(sorted(sizes.sizes) == sorted(expected.map { Size(width: $0.width, height: $0.height) }))
         #expect(progress.fractions.count == expected.count)
         #expect(progress.fractions.last == 1)
         #expect(await base.calls == expected.count)
+    }
+
+    /// Counts the passes running at the same time; each pass takes a few milliseconds, depending
+    /// on its size and `seed`, so the passes finish in a different order for every seed.
+    final class PassLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var running = 0
+        private(set) var peak = 0
+        private(set) var progress: [Double] = []
+
+        func enter() { lock.withLock { running += 1; peak = max(peak, running) } }
+        func leave() { lock.withLock { running -= 1 } }
+        func report(_ value: Double) { lock.withLock { progress.append(value) } }
+    }
+
+    struct SlowRecognizer: TextRecognizing {
+        let log: PassLog
+        let seed: Int
+
+        func recognizeText(in image: CGImage, languages: [String], progress: (@Sendable (Double) -> Void)?) async throws -> [OCRLine] {
+            log.enter()
+            defer { log.leave() }
+            try await Task.sleep(for: .milliseconds(2 + (image.width * 7 + image.height * 13 + seed) % 11))
+            return [BandedTextRecognizerTests.line("\(image.width)x\(image.height)", x: 40, y: Double(image.height) / 2 - 15)]
+        }
+    }
+
+    @Test("Passes run four at a time and merge the same way whatever order they finish in")
+    func concurrentPasses() async throws {
+        let context = try #require(OCRImage.whiteContext(width: 2000, height: 3000))
+        let image = try #require(context.makeImage())
+        var results: [[OCRLine]] = []
+        for seed in [0, 5, 9] {
+            let log = PassLog()
+            let recognizer = BandedTextRecognizer(base: SlowRecognizer(log: log, seed: seed))
+            results.append(try await recognizer.recognizeText(in: image, languages: ["fr-FR"]) { log.report($0) })
+            #expect(log.peak == BandedTextRecognizer.maxConcurrentPasses)
+            #expect(log.progress == log.progress.sorted() && log.progress.last == 1)
+        }
+        #expect(!results[0].isEmpty)
+        #expect(results[1] == results[0] && results[2] == results[0])
     }
 }
 

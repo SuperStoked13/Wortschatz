@@ -74,6 +74,9 @@ const LABELS = new Map(
     uebersetzung: 'trans', traduction: 'trans', translation: 'trans', traducción: 'trans', traduzione: 'trans',
     bedeutung: 'meaning', meaning: 'meaning', signification: 'meaning', frage: 'q', question: 'q',
     antwort: 'a', answer: 'a', réponse: 'a', pinyin: 'pinyin',
+    beispiel: 'ex', beispiele: 'ex', beispielsatz: 'ex', example: 'ex', examples: 'ex', exemple: 'ex', exemples: 'ex',
+    ejemplo: 'ex', esempio: 'ex', notiz: 'note', notizen: 'note', bemerkung: 'note', bemerkungen: 'note', notes: 'note',
+    remarque: 'note', remarques: 'note',
   }),
 );
 const CODES = new Set(['FR', 'DE', 'EN', 'ES', 'IT', 'AR', 'ZH']);

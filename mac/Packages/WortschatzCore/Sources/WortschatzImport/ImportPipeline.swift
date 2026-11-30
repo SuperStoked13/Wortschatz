@@ -78,6 +78,8 @@ public struct ImportPipeline: Sendable {
             var text = TextFileDecoder.decode(data)
             if text.unicodeScalars.first == "\u{FEFF}" { text = String(text.unicodeScalars.dropFirst()) }
             if TextFileDecoder.looksBinary(text) { throw ImportError(.unsupported, ImportMessages.unsupported) }
+            // CSV with line breaks in cells or more than two columns, Anki exports: tab-separated lines.
+            if let table = SpreadsheetText.normalized(text, name: source.name, mimeType: source.mimeType) { text = table }
             report(1, ImportMessages.fileRead)
             return ImportedFile(text: text, kind: .text, name: source.name)
 

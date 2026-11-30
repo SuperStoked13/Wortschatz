@@ -539,6 +539,9 @@ const EDGE = [
   'Spanisch - Deutsch\nel perro - der Hund\nla casa - das Haus',
   'FR DE\nle chat - die Katze\nle chien - der Hund',
   'Wort Wort\nle chat - die Katze',
+  'Begriff\tÜbersetzung\tBeispiel\nle chat\tdie Katze\tLe chat dort sur le lit.\nle chien\tder Hund\tLe chien joue dans le jardin.\nla maison\tdas Haus\tLa maison est très grande.',
+  'Französisch\tDeutsch\tBemerkungen\nle chat\tdie Katze\tm.\nla souris\tdie Maus\tf.',
+  'exemple\tBeispiel\nle chat\tdie Katze',
   // Delimiters at the edges.
   '- die Katze\nle chien -\n= das Pferd\nla vache =',
   ':: :: ::\n;;;\n|||\n===\n - - - ',

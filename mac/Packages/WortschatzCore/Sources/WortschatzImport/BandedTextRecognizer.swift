@@ -39,19 +39,41 @@ public struct BandedTextRecognizer: TextRecognizing {
         let size = Size(width: image.width, height: image.height)
         let regions = Self.regions(
             for: size, bandHeights: bandHeights, overlap: overlap, singlePassHeight: singlePassHeight, splitWidth: splitWidth)
-        var pool: [OCRLine] = []
-        for (k, region) in regions.enumerated() {
-            try Task.checkCancellation()
-            let isFull = region == Region(x: 0, y: 0, width: size.width, height: size.height)
-            let crop = isFull ? image : image.cropping(to: CGRect(x: region.x, y: region.y, width: region.width, height: region.height))
-            if let crop {
-                let lines = try await base.recognizeText(in: crop, languages: languages, progress: nil)
-                pool += lines.compactMap { Self.place($0, in: region, image: size) }
+        let base = self.base
+        // The passes are independent: Vision runs several at once about as fast as one (a phone
+        // photo's 14 passes take 0.6 s instead of 2.2 s with 4 at a time, ~40 MB more memory). The
+        // results are collected per region, so the merge sees them in the same order as before.
+        var found = [[OCRLine]](repeating: [], count: regions.count)
+        try await withThrowingTaskGroup(of: (Int, [OCRLine]).self) { group in
+            var next = 0
+            func start() {
+                let k = next
+                next += 1
+                let region = regions[k]
+                let isFull = region == Region(x: 0, y: 0, width: size.width, height: size.height)
+                group.addTask {
+                    try Task.checkCancellation()
+                    let rect = CGRect(x: region.x, y: region.y, width: region.width, height: region.height)
+                    guard let crop = isFull ? image : image.cropping(to: rect) else { return (k, []) }
+                    let lines = try await base.recognizeText(in: crop, languages: languages, progress: nil)
+                    return (k, lines.compactMap { Self.place($0, in: region, image: size) })
+                }
             }
-            progress?(Double(k + 1) / Double(regions.count))
+            while next < min(Self.maxConcurrentPasses, regions.count) { start() }
+            var done = 0
+            while let (k, lines) = try await group.next() {
+                found[k] = lines
+                done += 1
+                progress?(Double(done) / Double(regions.count))
+                if next < regions.count { start() }
+            }
         }
+        let pool = found.flatMap { $0 }
         return regions.count == 1 ? pool : Self.merge(pool)
     }
+
+    /// Recognition passes running at the same time.
+    static let maxConcurrentPasses = 4
 
     struct Size: Equatable {
         var width: Int

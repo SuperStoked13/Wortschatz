@@ -159,6 +159,7 @@ aufrufenden Thread: aus der Oberfläche über `Task.Run` starten.
 | `OCRService.swift` | `OCRService.cs` (`OCRService`, `RecognitionLanguages`, `OCRTextAssembler`) | `OCRTextAssemblerTests` |
 | `OCRImage.swift` | `OCRImage.cs` (`Scale`, `PrepareForRecognition`; dekodiert voll und verkleinert dann – gleiches Ergebnis) | `OCRTextAssemblerTests` |
 | `BandedTextRecognizer.swift` | `BandedTextRecognizer.cs` | `BandedTextRecognizerTests` |
+| `SpreadsheetText.swift` | – (noch nicht portiert, siehe unten) | `SpreadsheetTextTests` |
 | `TextRecognition.swift` (OCRQuad/OCRWord/OCRLine, `TextRecognizing`) | `TextRecognition.cs` (`OcrQuad`, `OcrWord`, `OcrLine`, `ITextRecognizer` + die übrigen Schnittstellen) | – |
 
 `VocabSpellChecker.swift` ist als `VocabSpellChecker.cs` portiert (Tests `VocabSpellCheckerTests`); die Rechtschreibung
@@ -167,6 +168,13 @@ selbst kommt unter Windows von `Services/WindowsSpellEngine.cs` statt von Apple.
 das Rendern selbst. Von den Mac-Tests fehlen darum `VisionRecognitionTests` und die PDF-Tests, die echte
 PDFs brauchen (`sample.pdf`, gedrehte Seiten, arabische/chinesische Textebene): sie gehören zur Windows-Implementierung
 von `IPdfReader`.
+
+**Noch nicht übernommen (Mac, 30.11.2026):** `SpreadsheetText.swift` – CSV-Dateien, die einen echten CSV-Leser
+brauchen (mehr als zwei Spalten, Zeilenumbrüche in Zellen), und Anki-Textexporte (Kopfzeilen `#separator:` …,
+GUID-/Notiztyp-/Stapel-/Schlagwort-Spalten, HTML) werden zu Tab-Zeilen; Aufruf in `ImportPipeline` nach dem Dekodieren
+von Textdateien. Und `BandedTextRecognizer` lässt bis zu 4 Durchgänge gleichzeitig laufen (Vision: Foto 2,2 → 0,7 s),
+Ergebnisse in der Reihenfolge der Bereiche, damit `Merge` gleich bleibt – ob die Windows-Texterkennung davon
+profitiert, ist ungemessen.
 
 ## Generierte Dateien
 
